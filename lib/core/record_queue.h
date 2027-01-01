@@ -1,5 +1,5 @@
 // Coda unica dei record di telemetria in attesa: propri e ricevuti dai compagni, in ordine di arrivo.
-// Memoria fissa. Piena: il nuovo record sostituisce il piu' vecchio che non sia SOS; i record con SOS non si cancellano mai.
+// Memoria presa dall'heap una volta sola (il capogruppo non la usa e non la prende). Piena: il nuovo record sostituisce il piu' vecchio che non sia SOS; i record con SOS non si cancellano mai.
 #pragma once
 
 #include <stddef.h>
@@ -11,9 +11,21 @@
 class RecordQueue {
 public:
     static constexpr size_t CAPACITY = TEL_QUEUE_LEN;
+    static constexpr size_t MIN_CAPACITY = 16;  // sotto questo la coda non serve piu': si rinuncia
+
+    // capacity 0: nessuna memoria (capogruppo). Se non basta l'heap si dimezza fino a MIN_CAPACITY.
+    explicit RecordQueue(size_t capacity = CAPACITY) { reserve(capacity); }
+    ~RecordQueue() { release(); }
+    RecordQueue(const RecordQueue&) = delete;
+    RecordQueue& operator=(const RecordQueue&) = delete;
+
+    // Prende la memoria (svuota la coda) e restituisce la capacita' ottenuta; 0 se non ce n'e'.
+    size_t reserve(size_t capacity);
+    void release();
+    size_t capacity() const { return capacity_; }
 
     size_t size() const { return count_; }
-    bool full() const { return count_ == CAPACITY; }
+    bool full() const { return count_ == capacity_; }
     bool empty() const { return count_ == 0; }
 
     // Aggiunge un record. false se e' stato scartato (coda piena di soli SOS e record non SOS).
@@ -32,11 +44,12 @@ public:
     void clear();
 
 private:
-    size_t at(size_t i) const { return (head_ + i) % CAPACITY; }
+    size_t at(size_t i) const { return (head_ + i) % capacity_; }
     void pop_front();
 
-    packets::TelRecord rec_[CAPACITY];
-    uint32_t serial_[CAPACITY];
+    packets::TelRecord* rec_ = nullptr;
+    uint32_t* serial_ = nullptr;
+    size_t capacity_ = 0;
     size_t head_ = 0;
     size_t count_ = 0;
     uint32_t next_serial_ = 1;

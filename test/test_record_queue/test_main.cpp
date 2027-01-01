@@ -5,7 +5,7 @@
 void setUp() {}
 void tearDown() {}
 
-// La coda e' grande (600 record da ~125 byte): una sola istanza statica per tutti i test.
+// La coda e' grande (TEL_QUEUE_LEN record da ~120 byte): una sola istanza statica per tutti i test.
 static RecordQueue q;
 
 static packets::TelRecord rec(uint8_t id, uint16_t t_s, bool sos = false) {
@@ -86,8 +86,27 @@ void test_tutta_di_sos_scarta_il_nuovo() {
     TEST_ASSERT_EQUAL(RecordQueue::CAPACITY, q.size());
 }
 
+void test_senza_memoria_e_riserva() {
+    RecordQueue none(0);  // capogruppo: nessuna memoria, niente record
+    TEST_ASSERT_EQUAL(0, none.capacity());
+    TEST_ASSERT_FALSE(none.push(rec(1, 1)));
+    TEST_ASSERT_TRUE(none.empty());
+    TEST_ASSERT_EQUAL(RecordQueue::CAPACITY, none.reserve(RecordQueue::CAPACITY));  // diventa corridore
+    TEST_ASSERT_TRUE(none.push(rec(1, 1)));
+    TEST_ASSERT_EQUAL(1, none.size());
+    none.release();  // torna capogruppo: coda vuota e senza memoria
+    TEST_ASSERT_EQUAL(0, none.capacity());
+    TEST_ASSERT_TRUE(none.empty());
+    TEST_ASSERT_FALSE(none.push(rec(1, 2)));
+    RecordQueue small(40);
+    TEST_ASSERT_EQUAL(40, small.capacity());
+    for (uint16_t t = 0; t < 41; t++) small.push(rec(1, t));
+    TEST_ASSERT_EQUAL(40, small.size());
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_senza_memoria_e_riserva);
     RUN_TEST(test_fifo);
     RUN_TEST(test_conferma_per_numero_di_serie_con_la_coda_cambiata);
     RUN_TEST(test_piena_sovrascrive_il_piu_vecchio);

@@ -10,6 +10,7 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -109,7 +110,7 @@ bool load(const char* name, SimRun& run) {
 // Fa girare i Node sulla corsa e restituisce gli episodi dichiarati dal firmware.
 // Nel pre-allarme esiste anche la versione GNSS: senza posizioni nei beacon deve coincidere con la base.
 void replay(const SimRun& run, std::vector<Episode> (&got)[N_KINDS], std::vector<Episode>& got_gnss) {
-    std::vector<Node> nodes;
+    std::deque<Node> nodes;  // Node non si copia (la coda ha memoria propria): il deque non sposta gli elementi
     for (int i = 1; i <= run.n_nodes; i++) nodes.emplace_back(static_cast<uint8_t>(i), Role::Runner);
     std::vector<Episode> open[N_KINDS];
     std::vector<Episode> open_gnss;

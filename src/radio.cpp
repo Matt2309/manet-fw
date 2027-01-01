@@ -1,6 +1,6 @@
 #include "radio.h"
 
-#include <WiFi.h>
+#include <esp_event.h>
 #include <esp_idf_version.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
@@ -76,6 +76,32 @@ esp_err_t add_peer(const uint8_t* mac) {
     return esp_now_add_peer(&peer);
 }
 
+// Wi-Fi acceso solo per ESP-NOW: niente stack IP, niente connessione. Rispetto a WiFi.mode(WIFI_STA) si risparmiano
+// i buffer che servono alla rete vera (AMPDU, NVS del Wi-Fi) e quanto avvia Arduino (task degli eventi, rete).
+esp_err_t wifi_start() {
+    esp_err_t err = esp_event_loop_create_default();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return err;  // INVALID_STATE: esiste gia'
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    // Buffer come li configurava WiFi.mode() di Arduino (TX dinamici, 4 RX statici): sono quelli con cui la radio e' stata provata.
+    cfg.static_tx_buf_num = 0;
+    cfg.dynamic_tx_buf_num = 32;
+    cfg.tx_buf_type = 1;
+    cfg.cache_tx_buf_num = 4;  // non puo' essere zero
+    cfg.static_rx_buf_num = 4;
+    cfg.dynamic_rx_buf_num = 32;
+    cfg.ampdu_rx_enable = 0;
+    cfg.ampdu_tx_enable = 0;
+    cfg.amsdu_tx_enable = 0;
+    cfg.nvs_enable = 0;
+    err = esp_wifi_init(&cfg);
+    if (err != ESP_OK) return err;
+    err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+    if (err != ESP_OK) return err;
+    err = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (err != ESP_OK) return err;
+    return esp_wifi_start();
+}
+
 }  // namespace
 
 bool init(Info& info) {
@@ -83,9 +109,13 @@ bool init(Info& info) {
     g_rx_queue = xQueueCreate(RX_QUEUE_LEN, sizeof(RxPacket));
     if (g_rx_queue == nullptr) return false;
 
-    WiFi.mode(WIFI_STA);  // avvia il Wi-Fi, senza connessione
+    esp_err_t err = wifi_start();  // avvia il Wi-Fi, senza connessione
+    if (err != ESP_OK) {
+        dbg("wifi errore %d", err);
+        return false;
+    }
     esp_wifi_set_ps(WIFI_PS_NONE);  // indispensabile per ricevere i broadcast
-    esp_err_t err = esp_wifi_set_channel(RADIO_CHANNEL, WIFI_SECOND_CHAN_NONE);
+    err = esp_wifi_set_channel(RADIO_CHANNEL, WIFI_SECOND_CHAN_NONE);
     if (err != ESP_OK) {
         dbg("set_channel errore %d", err);
         return false;

@@ -62,7 +62,7 @@ Sotto il 5% di spazio libero la scheda smette di scrivere e mostra `MEMORIA PIEN
   ricava dal primo compagno che lo conosce. Uno START a corsa gia' avviata non azzera T0.
 - **Salti**: il capogruppo dichiara 0, gli altri 1 + il minimo fra i compagni «sentiti bene» (stima sopra -88 dBm, sentiti
   negli ultimi 2 s); chi non sente nessuno dichiara 255.
-- **Telemetria**: ogni corridore produce un record al secondo e lo mette nella **coda unica** (600 record, 10 minuti), dove
+- **Telemetria**: ogni corridore produce un record al secondo e lo mette nella **coda unica** (300 record, 5 minuti), dove
   finiscono anche i record dei compagni. La coda si svuota verso il compagno con meno salti e segnale stimato piu' forte,
   con invio unicast e conferma ESP-NOW: fino a 3 tentativi, poi il secondo candidato; la scelta si rifa' a ogni invio.
   Senza candidati i record restano in coda. A coda piena si produce un record ogni 5 s sovrascrivendo i piu' vecchi; i record

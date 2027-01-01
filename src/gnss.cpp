@@ -1,4 +1,5 @@
 #include "gnss.h"
+#include "config.h"
 
 #include <Arduino.h>
 #include <string.h>
@@ -48,4 +49,4 @@ void gnss_task(void*) {
 
 }  // namespace
 
-void gnss_start() { xTaskCreatePinnedToCore(gnss_task, "gnss", 4096, nullptr, 3, nullptr, 1); }
+void gnss_start() { xTaskCreatePinnedToCore(gnss_task, "gnss", GNSS_STACK_BYTES, nullptr, 3, nullptr, 1); }

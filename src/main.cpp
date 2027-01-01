@@ -4,11 +4,13 @@
 // per l'analisi offline. La logica sta in lib/core; qui si avviano i task.
 
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 #include <esp_mac.h>
 #include <stdarg.h>
 #include <stdio.h>
 
 #include "app.h"
+#include "ble.h"
 #include "config.h"
 #include "console.h"
 #include "gnss.h"
@@ -64,10 +66,15 @@ void setup() {
 
     // Coda e file system, poi la radio Wi-Fi (serve la potenza riletta per l'intestazione).
     bool fs_ok = logger::init();
+
+    // Il ruolo si legge subito: il BLE (circa 84 KB di heap) deve partire prima di Wi-Fi, UI e GNSS, perche' dopo
+    // non ci sta piu' e BLEDevice::init() resta bloccato senza errore. Il ruolo non cambia mai a scheda accesa.
+    Role role = logic_init();
+    if (role == Role::Leader) ble_enable(true);
+
     radio::Info rinfo;
     bool radio_ok = radio::init(rinfo);
 
-    Role role = logic_init();
     const char* rate = rinfo.rate_ok ? "11b_1M" : "ERRORE";
     logger::set_header_info(g_node.id, g_node.mac_str, rinfo.power_qdbm, rate, role_name(role));
     if (fs_ok && logger::open_new()) {
@@ -92,6 +99,8 @@ void setup() {
         radio::start();
         logic_start();
     }
+    dbg("avvio completo: ruolo %s heap=%u blocco=%u", role_name(role), static_cast<unsigned>(ESP.getFreeHeap()),
+        static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
 }
 
 void loop() {

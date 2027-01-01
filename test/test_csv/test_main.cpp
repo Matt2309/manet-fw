@@ -106,7 +106,7 @@ void test_params() {
     TEST_ASSERT_NOT_NULL(strstr(b, "gnss_cresce_m=8.0 "));
     TEST_ASSERT_NOT_NULL(strstr(b, "gnss_soglia_ferma_dbm=-95.0 "));
     TEST_ASSERT_NOT_NULL(strstr(b, "allarmi_gnss=0\n"));
-    TEST_ASSERT_NOT_NULL(strstr(b, "tel_coda=600 "));
+    TEST_ASSERT_NOT_NULL(strstr(b, "tel_coda=300 "));
     TEST_ASSERT_NOT_NULL(strstr(b, "rotta_min_dbm=-88.0 "));
     TEST_ASSERT_NOT_NULL(strstr(b, "f2=0\n"));
     TEST_ASSERT_NOT_NULL(strstr(b, "pre_dbm=-93.0 "));

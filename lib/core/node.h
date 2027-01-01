@@ -99,7 +99,11 @@ public:
     enum class CmdResult : uint8_t { Done, Already, NotLeader };
 
     Node(uint8_t id, Role role)
-        : id_(id), role_(role), detector_(id), hops_(role == Role::Leader ? 0 : packets::HOPS_ISOLATED) {
+        : id_(id),
+          role_(role),
+          detector_(id),
+          hops_(role == Role::Leader ? 0 : packets::HOPS_ISOLATED),
+          queue_(role == Role::Leader ? 0 : RecordQueue::CAPACITY) {
         if (role == Role::Leader) leader_.set_self(id);
     }
 
@@ -152,6 +156,7 @@ public:
     // Stima del collegamento compagno -> me, per il registro; false se mai sentito.
     bool estimate(uint8_t id, uint32_t now_ms, LinkView& v) const { return detector_.estimate(id, now_ms, v); }
     size_t queue_size() const { return queue_.size(); }
+    size_t queue_capacity() const { return queue_.capacity(); }
 
 private:
     static constexpr size_t OUTBOX_LEN = 10;

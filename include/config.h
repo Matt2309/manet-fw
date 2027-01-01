@@ -85,9 +85,10 @@ constexpr int RELEASE_MIN_BEACONS =
 constexpr uint32_t RUN_T0_TOLERANCE_MS = 3000;
 // Compagno "sentito bene" e candidato per l'invio: stima del segnale sopra questo valore, sentito negli ultimi HEARD_WINDOW_MS.
 constexpr double ROUTE_MIN_DBM = -88.0;
-// Telemetria: un record proprio al secondo; la coda tiene 10 minuti.
+// Telemetria: un record proprio al secondo; la coda tiene 5 minuti. Solo il corridore la prende, dall'heap:
+// con 600 record (10 minuti) restano circa 51 KB liberi all'avvio della UI, con 300 circa 87 KB.
 constexpr uint32_t TEL_PERIOD_MS = 1000;
-constexpr int TEL_QUEUE_LEN = 600;
+constexpr int TEL_QUEUE_LEN = 300;
 constexpr uint32_t TEL_DEGRADED_PERIOD_MS = 5000;  // a coda piena un record proprio ogni cosi'
 constexpr int TEL_ATTEMPTS = 3;                    // tentativi su un candidato prima del successivo
 constexpr uint32_t TEL_MIN_GAP_MS = 100;           // fra due invii di telemetria
@@ -138,7 +139,14 @@ constexpr uint32_t FLUSH_INTERVAL_MS = 5000;
 constexpr uint32_t BAT_LOG_INTERVAL_MS = 30000;
 constexpr uint32_t SPACE_CHECK_INTERVAL_MS = 5000;
 constexpr int FREE_SPACE_MIN_PCT = 5;
-constexpr int EVENT_QUEUE_LEN = 256;
+constexpr int EVENT_QUEUE_LEN = 128;
+// Stack dei task (byte), dimensionati sul minimo libero misurato (riga SYS "stack liberi") piu' almeno 1,5 KB di margine.
+// Usati (misurati): ui 2,0 KB, logic 2,6 (corridore) / 2,6 (capogruppo), logger 2,9, gnss 1,7, ble 1,1 (senza collegamento).
+constexpr int UI_STACK_BYTES = 4096;
+constexpr int LOGIC_STACK_BYTES = 6144;
+constexpr int LOGGER_STACK_BYTES = 5120;
+constexpr int GNSS_STACK_BYTES = 3584;
+constexpr int BLE_STACK_BYTES = 4096;
 constexpr int LOG_BUFFER_BYTES = 16384;
 constexpr int LOG_LINE_BYTES = 512;  // una riga RX con 19 vicini ne occupa circa 450
 // true: le righe RX dei beacon ricevuti perdono la tabella dei vicini e le colonne

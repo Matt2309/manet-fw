@@ -253,7 +253,12 @@ bool Node::toggle_sos(uint32_t now_ms) {
 bool Node::toggle_role(uint32_t now_ms) {
     if (!role_can_toggle(now_ms, run_.running())) return false;
     role_ = role_toggled(role_);
-    if (role_ == Role::Leader) leader_.set_self(id_);
+    if (role_ == Role::Leader) {
+        leader_.set_self(id_);
+        queue_.release();  // il capogruppo non usa la coda di telemetria
+    } else {
+        queue_.reserve(RecordQueue::CAPACITY);
+    }
     hops_ = compute_hops(now_ms);
     return true;
 }

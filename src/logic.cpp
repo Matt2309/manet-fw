@@ -228,13 +228,19 @@ void toggle_role(uint32_t now) {
     }
     logger::set_role(role_name(r));
     logger::post_sys("ruolo %s", role_name(r));
+    // La RAM si ripartisce all'avvio in base al ruolo (il BLE del capogruppo non ci sta piu' a Wi-Fi acceso):
+    // si chiude il file e si riparte col ruolo nuovo. Se l'NVS non ha salvato, si torna al
+    // ruolo di prima: meglio che restare con il ruolo cambiato ma senza il BLE.
+    logger::save_and_close("cambio ruolo");
+    dbg("ruolo %s: riavvio", role_name(r));
+    delay(100);
+    ESP.restart();
 }
 
 void apply_command(LogicCmd cmd, uint32_t now) {
     switch (cmd) {
         case LogicCmd::ToggleRole:
-            toggle_role(now);
-            ble_enable(g_node_logic->role() == Role::Leader);  // il BLE serve solo al capogruppo
+            toggle_role(now);  // se cambia riavvia la scheda
             break;
         case LogicCmd::ToggleSos:
             if (g_node_logic->toggle_sos(now)) logger::post_sys("sos %s", g_node_logic->status(now).sos ? "attivo" : "annullato");
@@ -301,6 +307,17 @@ void logic_task(void*) {
                 logger::post_sys("heap libero=%u minimo=%u coda=%u", static_cast<unsigned>(esp_get_free_heap_size()),
                                  static_cast<unsigned>(esp_get_minimum_free_heap_size()),
                                  static_cast<unsigned>(g_node_logic->queue_size()));
+                // Stack liberi (minimo, in byte) per dimensionare gli stack dei task; anche sulla seriale.
+                unsigned s_ui = uxTaskGetStackHighWaterMark(xTaskGetHandle("ui"));
+                unsigned s_logic = uxTaskGetStackHighWaterMark(nullptr);
+                unsigned s_logger = uxTaskGetStackHighWaterMark(xTaskGetHandle("logger"));
+                unsigned s_gnss = uxTaskGetStackHighWaterMark(xTaskGetHandle("gnss"));
+                TaskHandle_t ble_h = xTaskGetHandle("ble");
+                unsigned s_ble = ble_h != nullptr ? uxTaskGetStackHighWaterMark(ble_h) : 0;
+                logger::post_sys("stack liberi ui=%u logic=%u logger=%u gnss=%u ble=%u", s_ui, s_logic, s_logger, s_gnss, s_ble);
+                dbg("heap libero=%u minimo=%u stack liberi ui=%u logic=%u logger=%u gnss=%u ble=%u",
+                    static_cast<unsigned>(esp_get_free_heap_size()), static_cast<unsigned>(esp_get_minimum_free_heap_size()), s_ui,
+                    s_logic, s_logger, s_gnss, s_ble);
             }
             uint32_t dropped = radio::take_dropped();
             if (dropped > 0) logger::post_sys("coda radio piena persi=%lu", static_cast<unsigned long>(dropped));
@@ -320,6 +337,12 @@ Role logic_init() {
         prefs.end();
     }
     static Node node(g_node.id, role);
+    if (role != Role::Leader) {
+        dbg("coda telemetria %u record", static_cast<unsigned>(node.queue_capacity()));
+        if (node.queue_capacity() < static_cast<size_t>(TEL_QUEUE_LEN)) {
+            logger::post_sys("coda telemetria ridotta a %u record (memoria)", static_cast<unsigned>(node.queue_capacity()));
+        }
+    }
     node.seed(esp_random());
     g_node_logic = &node;
     // Capogruppo riavviato a corsa in corso: si riprende il file della corsa e il seq. Il T0 arriva dai beacon.
@@ -332,8 +355,7 @@ Role logic_init() {
 }
 
 void logic_start() {
-    ble_enable(g_node_logic->role() == Role::Leader);
-    xTaskCreatePinnedToCore(logic_task, "logic", 8192, nullptr, configMAX_PRIORITIES - 2, nullptr, 1);
+    xTaskCreatePinnedToCore(logic_task, "logic", LOGIC_STACK_BYTES, nullptr, configMAX_PRIORITIES - 2, nullptr, 1);
 }
 
 void logic_post_gnss(const GnssSample& s) {

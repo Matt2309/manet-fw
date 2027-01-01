@@ -272,7 +272,7 @@ void set_role(const char* role) {
     xSemaphoreGive(g_mutex);
 }
 
-void start_task() { xTaskCreatePinnedToCore(writer_task, "logger", 6144, nullptr, 2, nullptr, 1); }
+void start_task() { xTaskCreatePinnedToCore(writer_task, "logger", LOGGER_STACK_BYTES, nullptr, 2, nullptr, 1); }
 
 void post(const LogEvent& e) {
     if (g_queue == nullptr || xQueueSend(g_queue, &e, 0) != pdTRUE) g_dropped++;

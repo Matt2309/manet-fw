@@ -3,6 +3,7 @@
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 
+#include <esp_heap_caps.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -226,7 +227,12 @@ void on_short_press() {
 void on_long_press() {
     NodeStatus st = {};
     logic_status(st);
-    logic_command(in_role_window(st, millis()) ? LogicCmd::ToggleRole : LogicCmd::ToggleSos);
+    // millis() e' gia' l'istante dello scatto: role_can_toggle toglie da solo BTN_LONG_MS (la finestra conta
+    // dall'inizio della pressione). in_role_window() aggiungerebbe i 3 s una seconda volta.
+    uint32_t now = millis();
+    bool role = role_can_toggle(now, st.run_started);
+    dbg("pressione lunga a %lu ms: %s", static_cast<unsigned long>(now), role ? "cambio ruolo" : "sos");
+    logic_command(role ? LogicCmd::ToggleRole : LogicCmd::ToggleSos);
 }
 
 void backlight(bool on) {
@@ -322,12 +328,19 @@ void ui_start() {
 
     pinMode(pins::tft_backlight, OUTPUT);
     digitalWrite(pins::tft_backlight, HIGH);
-    g_tft.init();
+    bool tft_ok = g_tft.init();
     g_tft.setRotation(1);  // orizzontale 160x80
     g_tft.fillScreen(TFT_BLACK);
-    g_spr.setColorDepth(16);
-    g_spr.createSprite(W, H);
+    // Sprite a 8 bit (12,5 KB invece di 25 KB): dopo Wi-Fi e Node l'heap interno e' frammentato e
+    // un blocco da 25 KB puo' non esserci; senza sprite pushSprite non disegna e lo schermo resta nero.
+    unsigned free_before = static_cast<unsigned>(ESP.getFreeHeap());
+    unsigned block_before = static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_8BIT));
+    g_spr.setColorDepth(8);
+    bool spr_ok = g_spr.createSprite(W, H) != nullptr;
     g_spr.setFont(&fonts::Font2);
+    dbg("display init=%s sprite %dx%d 8bit=%s heap=%u blocco=%u dopo=%u", tft_ok ? "ok" : "ERRORE", W, H,
+        spr_ok ? "ok" : "ERRORE", free_before, block_before, static_cast<unsigned>(ESP.getFreeHeap()));
+    if (!spr_ok) logger::post_sys("display: sprite non allocato heap=%u blocco=%u", free_before, block_before);
 
-    xTaskCreatePinnedToCore(ui_task, "ui", 8192, nullptr, 2, nullptr, 1);
+    xTaskCreatePinnedToCore(ui_task, "ui", UI_STACK_BYTES, nullptr, 2, nullptr, 1);
 }

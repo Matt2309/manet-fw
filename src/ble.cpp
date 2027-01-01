@@ -140,7 +140,10 @@ void ble_task(void*) {
 void start_stack() {
     char name[16];
     snprintf(name, sizeof(name), "Manet-%d", g_node.id);
-    BLEDevice::init(name);
+    unsigned heap_before = static_cast<unsigned>(ESP.getFreeHeap());
+    dbg("ble: init (heap=%u)", heap_before);
+    bool init_ok = BLEDevice::init(name);
+    dbg("ble: init %s (heap=%u)", init_ok ? "ok" : "ERRORE", static_cast<unsigned>(ESP.getFreeHeap()));
     BLEDevice::setMTU(BLE_MTU);
 
     g_server = BLEDevice::createServer();
@@ -158,8 +161,9 @@ void start_stack() {
 
     g_out_queue = xQueueCreate(OUT_QUEUE_LEN, sizeof(BleMsg));
     g_command_queue = xQueueCreate(COMMAND_QUEUE_LEN, sizeof(Command));
-    xTaskCreatePinnedToCore(ble_task, "ble", 6144, nullptr, 2, nullptr, 1);
+    xTaskCreatePinnedToCore(ble_task, "ble", BLE_STACK_BYTES, nullptr, 2, nullptr, 1);
     g_started = true;
+    dbg("ble: heap prima=%u dopo=%u", heap_before, static_cast<unsigned>(ESP.getFreeHeap()));
 }
 
 }  // namespace
